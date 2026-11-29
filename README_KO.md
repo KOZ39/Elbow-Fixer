@@ -2,7 +2,7 @@
 
 [English](README.md) | 한국어 | [日本語](README_JA.md)
 
-> VRChat 아바타의 팔꿈치와 팔뚝 비틀림을 비파괴 방식으로 보정하는 도구입니다.
+> VRChat 아바타의 팔꿈치부터 손목까지 비틀림을 비파괴 방식으로 보정하는 도구입니다.
 
 ## 요구 사항
 
@@ -19,11 +19,20 @@
 2. 몸과 옷 소매가 대상 메시에 자동으로 추가됩니다. 인스펙터에서 목록을 확인해 주세요.
 3. 아바타를 빌드할 때 자동으로 적용됩니다.
 
-## 주의 사항
+## 테스트한 아바타
 
-- Elbow Fixer는 Prefabulous의 PA Generate Twist Bones와 함께 사용할 수 없습니다. 아바타에 둘 다 추가되어 있으면 빌드가 오류로 중단됩니다.
+- [Karin (カリン)](https://komado.booth.pm/items/3470989)
+- [Lime (ライム)](https://komado.booth.pm/items/4876459)
+- [Chiffon (シフォン)](https://komado.booth.pm/items/5354471)
+- [Chocolat (ショコラ)](https://komado.booth.pm/items/6405390)
+- [Plum (プラム)](https://komado.booth.pm/items/7770415)
+- [Salt (ソルト)](https://komado.booth.pm/items/8962830)
+- [Manuka (マヌカ)](https://jingo1016.booth.pm/items/5058077)
+- [Milfy (ミルフィ)](https://mk22.booth.pm/items/6571299)
+- [Eku (エク)](https://septem47.booth.pm/items/7328764)
+- [Shinano (しなの)](https://ponderogen.booth.pm/items/6106863)
 
 ## 크레딧
 
-- [Prefabulous Universal](https://docs.hai-vr.dev/docs/products/prefabulous/universal/generate-twist-bones)의 Aim Constraint 기반 비틀림 안정화
+- [Generate Twist Bones (Alpha)](https://docs.hai-vr.dev/docs/products/prefabulous/universal/generate-twist-bones)의 Aim Constraint 기반 비틀림 안정화
 - [Avatar Elbow Repair](https://koimoe.booth.pm/items/8844538)의 팔뚝 가중치 스무딩

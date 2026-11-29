@@ -2,7 +2,7 @@
 
 English | [한국어](README_KO.md) | [日本語](README_JA.md)
 
-> A non-destructive elbow and forearm twist correction tool for VRChat avatars.
+> A non-destructive elbow-to-wrist twist correction tool for VRChat avatars.
 
 ## Requirements
 
@@ -19,11 +19,20 @@ Click "Add to VCC" on the [VPM listing](https://koz39.github.io/vpm-listing/) to
 2. The body and clothing sleeves are added to Target Meshes automatically. Check the list in the Inspector.
 3. Elbow Fixer is applied automatically when the avatar is built.
 
-## Notes
+## Tested Avatars
 
-- Elbow Fixer cannot be used with PA Generate Twist Bones from Prefabulous. If both are added to the avatar, the build stops with an error.
+- [Karin (カリン)](https://komado.booth.pm/items/3470989)
+- [Lime (ライム)](https://komado.booth.pm/items/4876459)
+- [Chiffon (シフォン)](https://komado.booth.pm/items/5354471)
+- [Chocolat (ショコラ)](https://komado.booth.pm/items/6405390)
+- [Plum (プラム)](https://komado.booth.pm/items/7770415)
+- [Salt (ソルト)](https://komado.booth.pm/items/8962830)
+- [Manuka (マヌカ)](https://jingo1016.booth.pm/items/5058077)
+- [Milfy (ミルフィ)](https://mk22.booth.pm/items/6571299)
+- [Eku (エク)](https://septem47.booth.pm/items/7328764)
+- [Shinano (しなの)](https://ponderogen.booth.pm/items/6106863)
 
 ## Credits
 
-- [Prefabulous Universal](https://docs.hai-vr.dev/docs/products/prefabulous/universal/generate-twist-bones) for aim-stabilized twist support
+- [Generate Twist Bones (Alpha)](https://docs.hai-vr.dev/docs/products/prefabulous/universal/generate-twist-bones) for aim-stabilized twist support
 - [Avatar Elbow Repair](https://koimoe.booth.pm/items/8844538) for forearm weight smoothing
