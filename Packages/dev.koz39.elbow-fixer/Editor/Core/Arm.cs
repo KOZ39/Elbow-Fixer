@@ -147,7 +147,7 @@ namespace KOZ39.ElbowFixer
         internal bool IsLowerArmCopy(Transform bone) =>
             _existingTwist.IsLowerArmCopy(bone, Lower, Hand);
 
-        internal bool IsPhysBoneRoot(Transform bone) => _existingTwist.IsPhysBoneRoot(bone);
+        internal bool HoldsPhysBoneRoot(Transform bone) => _existingTwist.HoldsPhysBoneRoot(bone);
 
         internal Transform HungAncestor(Transform bone)
         {

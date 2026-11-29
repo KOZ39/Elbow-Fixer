@@ -183,10 +183,10 @@ namespace KOZ39.ElbowFixer
                                 .Any(arm.IsLowerArmCopy)
                         )
                         .Concat(
-                            arm.Lower.Cast<Transform>()
+                            arm.Lower.GetComponentsInChildren<Transform>(true)
                                 .Where(arm.IsLowerArmCopy)
                                 .SelectMany(copy => copy.Cast<Transform>())
-                                .Where(arm.IsPhysBoneRoot)
+                                .Where(arm.HoldsPhysBoneRoot)
                         )
                         .ToArray()
                 )
@@ -266,7 +266,7 @@ namespace KOZ39.ElbowFixer
                 // use, so the two keep step even when IK turns the LowerArm with the whole hand.
                 var sleeveChains = hung[side]
                     .Except(movable)
-                    .Where(arm.IsPhysBoneRoot)
+                    .Where(arm.HoldsPhysBoneRoot)
                     .Where(hungObject =>
                         carriersBefore[hungObject].All(appliedRenderers.Contains)
                         && appliedCarriers[hungObject].Any()

@@ -77,9 +77,12 @@ namespace KOZ39.ElbowFixer
         internal bool IsRotationDriven(Transform bone) => _sources.Contains(bone);
 
         internal bool IsInPhysBoneChain(Transform bone) =>
-            _physBoneDriven.Contains(bone) || IsPhysBoneRoot(bone);
+            _physBoneDriven.Contains(bone) || _physBoneRoots.Contains(bone);
 
-        internal bool IsPhysBoneRoot(Transform bone) => _physBoneRoots.Contains(bone);
+        // A chain moves with the Modular Avatar toggle object over its root and keeps the toggle.
+        internal bool HoldsPhysBoneRoot(Transform bone) =>
+            _physBoneRoots.Contains(bone)
+            || (IsAtParent(bone) && bone.Cast<Transform>().Any(HoldsPhysBoneRoot));
 
         // Modular Avatar's hidden bones are named after a shape key, which may mention twist.
         internal Transform Find(Transform bone, Transform upper, Transform lower, Transform hand)
