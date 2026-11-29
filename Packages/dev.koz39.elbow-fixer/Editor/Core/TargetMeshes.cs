@@ -141,7 +141,13 @@ namespace KOZ39.ElbowFixer
                     }
 
                     var (sources, bindpose, hand, forearmBlocker) = forearm.Value;
-                    follows |= FollowsForearm(sources, bindpose, hand, vertices, weights);
+                    follows |= FollowsForearm(
+                        sources.ToHashSet(),
+                        bindpose,
+                        hand,
+                        vertices,
+                        weights
+                    );
                     blocker ??= forearmBlocker;
                 }
 
@@ -326,7 +332,7 @@ namespace KOZ39.ElbowFixer
         }
 
         private static bool FollowsForearm(
-            int[] sources,
+            HashSet<int> sources,
             Matrix4x4 bindpose,
             Transform hand,
             Vector3[] vertices,
@@ -348,10 +354,7 @@ namespace KOZ39.ElbowFixer
 
             for (var v = 0; v < vertices.Length && v < weights.Length; v++)
             {
-                var weight = ForearmWeights
-                    .Slots(weights[v])
-                    .Where(slot => slot.Weight > 0 && sources.Contains(slot.Bone))
-                    .Sum(slot => slot.Weight);
+                var weight = ForearmWeights.SourceWeight(weights[v], sources);
 
                 if (weight <= 0)
                 {

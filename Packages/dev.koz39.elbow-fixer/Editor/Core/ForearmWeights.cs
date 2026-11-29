@@ -39,6 +39,13 @@ namespace KOZ39.ElbowFixer
                 (weight.boneIndex3, weight.weight3),
             };
 
+        internal static HashSet<int> UsedIndices(BoneWeight[] weights) =>
+            weights
+                .SelectMany(Slots)
+                .Where(slot => slot.Weight > 0)
+                .Select(slot => slot.Bone)
+                .ToHashSet();
+
         internal static Transform[] UsedBones(BoneWeight[] weights, Transform[] bones) =>
             weights
                 .SelectMany(Slots)

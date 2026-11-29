@@ -212,11 +212,7 @@ namespace KOZ39.ElbowFixer
                 }
             }
 
-            var used = _weights
-                .SelectMany(ForearmWeights.Slots)
-                .Where(slot => slot.Weight > 0)
-                .Select(slot => slot.Bone)
-                .ToHashSet();
+            var used = ForearmWeights.UsedIndices(_weights);
             var mirrors = new List<Transform>();
             var renumbered = new Dictionary<int, int>();
             var node = bones.Count;
@@ -684,11 +680,7 @@ namespace KOZ39.ElbowFixer
         // ruffle turns with the band instead of with the sleeve chains' node.
         private void HangAccessoryChains(int side, Arm arm, HashSet<Transform> movableRoots)
         {
-            var used = _weights
-                .SelectMany(ForearmWeights.Slots)
-                .Where(slot => slot.Weight > 0)
-                .Select(slot => slot.Bone)
-                .ToHashSet();
+            var used = ForearmWeights.UsedIndices(_weights);
 
             foreach (var bone in _lowerChains[side].Where(used.Contains))
             {
