@@ -170,6 +170,7 @@ namespace KOZ39.ElbowFixer
             return report.ToString();
         }
 
+        // The object a Modular Avatar toggle puts over a LowerArm copy stays on the LowerArm too.
         private static Transform[][] FindHungObjects(Arm[] arms) =>
             arms.Select(arm =>
                     arm.Lower.Cast<Transform>()
@@ -177,6 +178,9 @@ namespace KOZ39.ElbowFixer
                             child != arm.Hand
                             && !ElbowFixerUtility.IsHiddenBone(child)
                             && arm.FindRebind(child) == default
+                            && !child
+                                .GetComponentsInChildren<Transform>(true)
+                                .Any(arm.IsLowerArmCopy)
                         )
                         .Concat(
                             arm.Lower.Cast<Transform>()

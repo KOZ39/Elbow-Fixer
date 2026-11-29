@@ -135,13 +135,32 @@ namespace KOZ39.ElbowFixer
         // under the avatar bone its name matches.
         // Sleeve weights on a kept lower arm then sit on a bone that only follows the LowerArm.
         internal bool IsLowerArmCopy(Transform bone, Transform lower, Transform hand) =>
-            bone.parent == lower
+            HangsOn(bone, lower)
             && bone.name.Contains(lower.name, StringComparison.Ordinal)
             && !ElbowFixerUtility.IsHiddenBone(bone)
             && !IsRotationDriven(bone)
             && !_physBoneDriven.Contains(bone)
             && Vector3.Distance(bone.position, lower.position)
                 < CopyTolerance * Vector3.Distance(hand.position, lower.position);
+
+        // Modular Avatar puts the kept bones of an outfit whose active state is animated under an
+        // object at the avatar bone's place, and the animation toggles that object.
+        private static bool HangsOn(Transform bone, Transform lower)
+        {
+            var parent = bone.parent;
+
+            while (parent != null && parent != lower && IsAtParent(parent))
+            {
+                parent = parent.parent;
+            }
+
+            return parent == lower;
+        }
+
+        private static bool IsAtParent(Transform t) =>
+            t.localPosition == Vector3.zero
+            && t.localRotation == Quaternion.identity
+            && t.localScale == Vector3.one;
 
         private bool TurnsWith(Transform bone, Transform lower) =>
             _sources[bone]
