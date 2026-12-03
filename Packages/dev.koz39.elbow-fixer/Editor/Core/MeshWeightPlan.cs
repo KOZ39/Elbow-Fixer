@@ -691,7 +691,7 @@ namespace KOZ39.ElbowFixer
                     continue;
                 }
 
-                ChainNodes[root] = TwistRig.NodeAt(arm, root.position);
+                ChainNodes[root] = TwistRig.NodeAt(arm, arm.HungPosition(root));
                 _physBoneTwists[side][bone] = ChainNodes[root] / (TwistRig.SupportCount - 1);
             }
         }
@@ -782,7 +782,7 @@ namespace KOZ39.ElbowFixer
                             1,
                             last
                         )
-                        : TwistRig.NodeAt(arm, root.position);
+                        : TwistRig.NodeAt(arm, arm.HungPosition(root));
             }
 
             foreach (

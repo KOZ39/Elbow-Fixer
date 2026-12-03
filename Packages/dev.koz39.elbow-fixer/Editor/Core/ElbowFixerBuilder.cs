@@ -278,7 +278,7 @@ namespace KOZ39.ElbowFixer
                             hungObject,
                             chainNodes.TryGetValue(hungObject, out var chainNode)
                                 ? chainNode
-                                : TwistRig.NodeAt(arm, hungObject.position)
+                                : TwistRig.NodeAt(arm, arm.HungPosition(hungObject))
                         )
                     )
                     .Concat(sleeveChains)

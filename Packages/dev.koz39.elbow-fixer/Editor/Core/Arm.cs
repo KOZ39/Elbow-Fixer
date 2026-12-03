@@ -159,6 +159,14 @@ namespace KOZ39.ElbowFixer
             return bone;
         }
 
+        // The object a Modular Avatar toggle puts over kept bones sits at the LowerArm, but may be
+        // turned like the outfit's bone, so the objects under it tell where it hangs.
+        internal Vector3 HungPosition(Transform hungObject) =>
+            hungObject.localPosition == Vector3.zero && hungObject.childCount > 0
+                ? hungObject.Cast<Transform>().Select(HungPosition).Aggregate((a, b) => a + b)
+                    / hungObject.childCount
+                : hungObject.position;
+
         private static Arm ResolveSide(
             Transform avatarRoot,
             Animator animator,
