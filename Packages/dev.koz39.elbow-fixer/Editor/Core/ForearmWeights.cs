@@ -39,26 +39,59 @@ namespace KOZ39.ElbowFixer
                 (weight.boneIndex3, weight.weight3),
             };
 
-        internal static HashSet<int> UsedIndices(BoneWeight[] weights) =>
-            weights
-                .SelectMany(Slots)
-                .Where(slot => slot.Weight > 0)
-                .Select(slot => slot.Bone)
-                .ToHashSet();
+        internal static bool UsesAny(BoneWeight weight, ICollection<int> bones) =>
+            (weight.weight0 > 0 && bones.Contains(weight.boneIndex0))
+            || (weight.weight1 > 0 && bones.Contains(weight.boneIndex1))
+            || (weight.weight2 > 0 && bones.Contains(weight.boneIndex2))
+            || (weight.weight3 > 0 && bones.Contains(weight.boneIndex3));
 
-        internal static Transform[] UsedBones(BoneWeight[] weights, Transform[] bones) =>
-            weights
-                .SelectMany(Slots)
-                .Where(slot => slot.Weight > 0 && slot.Bone >= 0 && slot.Bone < bones.Length)
-                .Select(slot => bones[slot.Bone])
-                .Where(bone => bone != null)
-                .Distinct()
-                .ToArray();
+        internal static HashSet<int> UsedIndices(BoneWeight[] weights)
+        {
+            var used = new HashSet<int>();
+
+            foreach (var weight in weights)
+            {
+                foreach (var (bone, slotWeight) in Slots(weight))
+                {
+                    if (slotWeight > 0)
+                    {
+                        used.Add(bone);
+                    }
+                }
+            }
+
+            return used;
+        }
+
+        // RebindExistingTwist adds arm bones in this order, so it stays the order of first use.
+        internal static Transform[] UsedBones(BoneWeight[] weights, Transform[] bones)
+        {
+            var used = new List<Transform>();
+            var seen = new HashSet<Transform>();
+
+            foreach (var weight in weights)
+            {
+                foreach (var (index, slotWeight) in Slots(weight))
+                {
+                    var bone =
+                        slotWeight > 0 && index >= 0 && index < bones.Length ? bones[index] : null;
+
+                    if (bone != null && seen.Add(bone))
+                    {
+                        used.Add(bone);
+                    }
+                }
+            }
+
+            return used.ToArray();
+        }
 
         internal static float SourceWeight(BoneWeight weight, HashSet<int> sources) =>
-            Slots(weight)
-                .Where(slot => slot.Weight > 0 && sources.Contains(slot.Bone))
-                .Sum(slot => slot.Weight);
+            UsesAny(weight, sources)
+                ? Slots(weight)
+                    .Where(slot => slot.Weight > 0 && sources.Contains(slot.Bone))
+                    .Sum(slot => slot.Weight)
+                : 0;
 
         internal static bool TryRedistribute(
             BoneWeight weight,
@@ -142,18 +175,16 @@ namespace KOZ39.ElbowFixer
             return Pack(influences);
         }
 
-        internal static BoneWeight Rebind(BoneWeight weight, IReadOnlyDictionary<int, int> targets)
+        internal static BoneWeight Rebind(BoneWeight weight, Dictionary<int, int> targets)
         {
-            var slots = Slots(weight);
-
-            if (!slots.Any(slot => slot.Weight > 0 && targets.ContainsKey(slot.Bone)))
+            if (!UsesAny(weight, targets.Keys))
             {
                 return weight;
             }
 
             var influences = new Dictionary<int, float>();
 
-            foreach (var (bone, slotWeight) in slots)
+            foreach (var (bone, slotWeight) in Slots(weight))
             {
                 Add(
                     influences,

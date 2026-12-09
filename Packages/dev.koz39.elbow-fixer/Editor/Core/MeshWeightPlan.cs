@@ -363,8 +363,8 @@ namespace KOZ39.ElbowFixer
                         .Range(0, sources.Length)
                         .Any(side =>
                             _lowerIndices[side] >= 0
-                            && UsesAny(firstWeight, sources[side])
-                            && UsesAny(secondWeight, sources[side])
+                            && ForearmWeights.UsesAny(firstWeight, sources[side])
+                            && ForearmWeights.UsesAny(secondWeight, sources[side])
                             && Mathf.Abs(_axes[side].Position(first) - _axes[side].Position(second))
                                 > MaxRingSpacing
                         )
@@ -461,9 +461,6 @@ namespace KOZ39.ElbowFixer
         private static int[] Nodes(int first) =>
             Enumerable.Range(first, TwistRig.SupportCount).ToArray();
 
-        private static bool UsesAny(BoneWeight weight, HashSet<int> bones) =>
-            ForearmWeights.Slots(weight).Any(slot => slot.Weight > 0 && bones.Contains(slot.Bone));
-
         private HashSet<int> Sources(int side) =>
             _hiddenSections
                 .Where(section => section.Side == side)
@@ -475,7 +472,7 @@ namespace KOZ39.ElbowFixer
         {
             var sources = Sources(side);
 
-            return _weights.Any(weight => UsesAny(weight, sources));
+            return _weights.Any(weight => ForearmWeights.UsesAny(weight, sources));
         }
 
         private void ResolveLower(int side, Arm arm, Transform[] bones, Matrix4x4[] bindposes)
@@ -514,7 +511,9 @@ namespace KOZ39.ElbowFixer
         {
             var sources = Sources(side);
             var rawPositions = _vertices.Select(_axes[side].Position).ToArray();
-            var forearm = rawPositions.Where((_, v) => UsesAny(_weights[v], sources)).ToArray();
+            var forearm = rawPositions
+                .Where((_, v) => ForearmWeights.UsesAny(_weights[v], sources))
+                .ToArray();
             var isSleeve = forearm.Max() - forearm.Min() > MaxAccessorySpan;
             var ribbons = Array.Empty<(int[] Piece, float Twist)>();
 
@@ -725,6 +724,7 @@ namespace KOZ39.ElbowFixer
             var fabricRoots = Roots(
                     Enumerable
                         .Range(0, _vertices.Length)
+                        .Where(v => ForearmWeights.UsesAny(_weights[v], _lowerChains[side]))
                         .Except(singleRootPieces.SelectMany(candidate => candidate.Piece))
                 )
                 .ToHashSet();
@@ -1052,6 +1052,11 @@ namespace KOZ39.ElbowFixer
 
             for (var i = 0; i < oldWeights.Length; i++)
             {
+                if (oldWeights[i] == _weights[i] && oldVertices[i].Equals(_vertices[i]))
+                {
+                    continue;
+                }
+
                 var oldPosition = Skin(before, oldWeights[i], oldVertices[i]);
                 var newPosition = Skin(after, _weights[i], _vertices[i]);
                 var distance = Vector3.Distance(oldPosition, newPosition);
