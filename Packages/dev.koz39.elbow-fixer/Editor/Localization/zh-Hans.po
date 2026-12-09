@@ -117,6 +117,10 @@ msgstr "没有目标网格，因此不会修复。请至少添加一个目标网
 msgid "errors.MeshOutsideAvatar"
 msgstr "“{0}” 不属于此 Avatar，因此不会被修复。请将其从目标网格中移除。"
 
+#. {0}: 网格名称
+msgid "errors.MeshNotInTargets"
+msgstr "“{0}” 不在目标网格中，因此不会被修复。如果它需要跟随前臂扭转，请将其添加到目标网格。"
+
 #. {0}: 网格名称, {1}: 动画片段名称
 msgid "errors.AnimatedMesh"
 msgstr "动画 “{1}” 会将网格 “{0}” 替换为其他网格，因此不会被修复。请将 “{0}” 从目标网格中移除。"

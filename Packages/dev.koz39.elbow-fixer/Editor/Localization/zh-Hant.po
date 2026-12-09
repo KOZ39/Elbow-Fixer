@@ -117,6 +117,10 @@ msgstr "沒有目標網格，因此不會修正。請至少加入一個目標網
 msgid "errors.MeshOutsideAvatar"
 msgstr "「{0}」不屬於此 Avatar，因此不會被修正。請將其從目標網格中移除。"
 
+#. {0}: 網格名稱
+msgid "errors.MeshNotInTargets"
+msgstr "「{0}」不在目標網格中，因此不會被修正。如果它需要跟隨前臂扭轉，請將其加入目標網格。"
+
 #. {0}: 網格名稱, {1}: 動畫片段名稱
 msgid "errors.AnimatedMesh"
 msgstr "動畫「{1}」會將網格「{0}」替換為其他網格，因此不會被修正。請將「{0}」從目標網格中移除。"

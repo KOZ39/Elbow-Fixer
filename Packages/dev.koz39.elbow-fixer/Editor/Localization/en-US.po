@@ -117,6 +117,10 @@ msgstr "There are no target meshes, so nothing is fixed. Add at least one target
 msgid "errors.MeshOutsideAvatar"
 msgstr "'{0}' is not part of this avatar, so it is skipped. Remove it from the target meshes."
 
+#. {0}: mesh name
+msgid "errors.MeshNotInTargets"
+msgstr "'{0}' is not in the target meshes, so it is skipped. If it should follow the forearm twist, add it to the target meshes."
+
 #. {0}: mesh name, {1}: animation clip name
 msgid "errors.AnimatedMesh"
 msgstr "Mesh '{0}' is skipped because animation '{1}' replaces it with another mesh. Remove '{0}' from the target meshes."

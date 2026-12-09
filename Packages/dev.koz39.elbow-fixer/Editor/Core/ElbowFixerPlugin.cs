@@ -58,6 +58,20 @@ namespace KOZ39.ElbowFixer
                     );
                 }
 
+                foreach (
+                    var mesh in TargetMeshes
+                        .Find(avatarRoot)
+                        .Targets.Except(primaryFixer.targetMeshes)
+                )
+                {
+                    Report(
+                        ErrorSeverity.NonFatal,
+                        "errors.MeshNotInTargets",
+                        mesh.name,
+                        ObjectRegistry.GetReference(mesh)
+                    );
+                }
+
                 if (meshes.Length == 0)
                 {
                     Report(
