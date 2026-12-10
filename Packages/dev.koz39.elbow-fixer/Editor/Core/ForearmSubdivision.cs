@@ -239,56 +239,37 @@ namespace KOZ39.ElbowFixer
             // A midpoint splits an edge with a shown end, so only source vertices can be hidden.
             bool IsHidden(int vertex) => vertex < hidden.Length && hidden[vertex];
 
-            var corners = new[] { a, b, c };
-            var split = Enumerable
-                .Range(0, 3)
-                .Select(edge =>
-                {
-                    var (first, second) = (corners[edge], corners[(edge + 1) % 3]);
+            bool SplitsEdge(int first, int second) =>
+                !(IsHidden(first) && IsHidden(second))
+                && splits(_positions[first], _weights[first], _positions[second], _weights[second]);
 
-                    return !(IsHidden(first) && IsHidden(second))
-                        && splits(
-                            _positions[first],
-                            _weights[first],
-                            _positions[second],
-                            _weights[second]
-                        );
-                })
-                .ToArray();
+            var splitAB = SplitsEdge(a, b);
+            var splitBC = SplitsEdge(b, c);
+            var splitCA = SplitsEdge(c, a);
 
-            switch (split.Count(isSplit => isSplit))
+            switch ((splitAB ? 1 : 0) + (splitBC ? 1 : 0) + (splitCA ? 1 : 0))
             {
                 case 0:
-                    result.AddRange(corners);
+                    AddTriangle(result, a, b, c);
                     break;
                 case 1:
                 {
-                    var edge = Array.IndexOf(split, true);
-                    var (first, second, third) = Rotate(corners, edge);
+                    var edge = splitAB ? 0 : (splitBC ? 1 : 2);
+                    var (first, second, third) = Rotate(a, b, c, edge);
                     var midpoint = Midpoint(first, second);
-                    result.AddRange(new[] { first, midpoint, third, midpoint, second, third });
+                    AddTriangle(result, first, midpoint, third);
+                    AddTriangle(result, midpoint, second, third);
                     break;
                 }
                 case 2:
                 {
-                    var edge = split[2] ? (split[0] ? 2 : 1) : 0;
-                    var (first, second, third) = Rotate(corners, edge);
+                    var edge = splitCA ? (splitAB ? 2 : 1) : 0;
+                    var (first, second, third) = Rotate(a, b, c, edge);
                     var firstMidpoint = Midpoint(first, second);
                     var secondMidpoint = Midpoint(second, third);
-                    result.AddRange(
-                        new[]
-                        {
-                            firstMidpoint,
-                            second,
-                            secondMidpoint,
-                            first,
-                            firstMidpoint,
-                            secondMidpoint,
-                            first,
-                            secondMidpoint,
-                            third,
-                        }
-                    );
+                    AddTriangle(result, firstMidpoint, second, secondMidpoint);
+                    AddTriangle(result, first, firstMidpoint, secondMidpoint);
+                    AddTriangle(result, first, secondMidpoint, third);
                     break;
                 }
                 default:
@@ -296,14 +277,29 @@ namespace KOZ39.ElbowFixer
                     var ab = Midpoint(a, b);
                     var bc = Midpoint(b, c);
                     var ca = Midpoint(c, a);
-                    result.AddRange(new[] { a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca });
+                    AddTriangle(result, a, ab, ca);
+                    AddTriangle(result, ab, b, bc);
+                    AddTriangle(result, ca, bc, c);
+                    AddTriangle(result, ab, bc, ca);
                     break;
                 }
             }
         }
 
-        private static (int First, int Second, int Third) Rotate(int[] corners, int start) =>
-            (corners[start], corners[(start + 1) % 3], corners[(start + 2) % 3]);
+        private static (int First, int Second, int Third) Rotate(int a, int b, int c, int start) =>
+            start switch
+            {
+                0 => (a, b, c),
+                1 => (b, c, a),
+                _ => (c, a, b),
+            };
+
+        private static void AddTriangle(List<int> result, int first, int second, int third)
+        {
+            result.Add(first);
+            result.Add(second);
+            result.Add(third);
+        }
 
         private int Midpoint(int a, int b)
         {

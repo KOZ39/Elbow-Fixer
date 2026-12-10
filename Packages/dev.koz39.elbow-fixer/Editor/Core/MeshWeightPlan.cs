@@ -359,15 +359,23 @@ namespace KOZ39.ElbowFixer
                 MaxSubdivisionLevels,
                 FindHiddenVertices(arms, isShapeAnimated),
                 (first, firstWeight, second, secondWeight) =>
-                    Enumerable
-                        .Range(0, sources.Length)
-                        .Any(side =>
+                {
+                    for (var side = 0; side < sources.Length; side++)
+                    {
+                        if (
                             _lowerIndices[side] >= 0
                             && ForearmWeights.UsesAny(firstWeight, sources[side])
                             && ForearmWeights.UsesAny(secondWeight, sources[side])
                             && Mathf.Abs(_axes[side].Position(first) - _axes[side].Position(second))
                                 > MaxRingSpacing
                         )
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
             );
             var positions = _subdivision.Positions;
 
