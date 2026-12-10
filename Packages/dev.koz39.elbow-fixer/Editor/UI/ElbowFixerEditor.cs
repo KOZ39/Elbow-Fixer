@@ -1,4 +1,4 @@
-using System;
+using System.Collections.Generic;
 using System.Linq;
 using nadena.dev.ndmf.ui;
 using UnityEditor;
@@ -13,12 +13,13 @@ namespace KOZ39.ElbowFixer
         private SerializedProperty _targetMeshesProperty;
         private SerializedProperty _subdivideForearmProperty;
 
-        private (SkinnedMeshRenderer Mesh, Transform Blocker)[] _skippedMeshes = Array.Empty<(
-            SkinnedMeshRenderer,
-            Transform
-        )>();
+        // Unity creates a new editor on every selection, so the list is kept outside the editor.
+        private static readonly Dictionary<
+            ElbowFixer,
+            (SkinnedMeshRenderer Mesh, Transform Blocker)[]
+        > _skippedMeshes = new();
 
-        private bool _isSkippedListExpanded;
+        private bool _isSkippedListExpanded = true;
 
         private void OnEnable()
         {
@@ -136,7 +137,7 @@ namespace KOZ39.ElbowFixer
                     .ToArray();
 
                 var (targets, skipped) = TargetMeshes.Find(avatarRoot);
-                _skippedMeshes = skipped;
+                _skippedMeshes[(ElbowFixer)target] = skipped;
                 _isSkippedListExpanded = true;
 
                 foreach (var mesh in targets.Where(mesh => !current.Contains(mesh)))
@@ -175,7 +176,12 @@ namespace KOZ39.ElbowFixer
 
         private void DrawSkippedMeshes(ElbowFixer fixer)
         {
-            var skipped = _skippedMeshes
+            if (!_skippedMeshes.TryGetValue(fixer, out var found))
+            {
+                return;
+            }
+
+            var skipped = found
                 .Where(item =>
                     item.Mesh != null
                     && item.Blocker != null
