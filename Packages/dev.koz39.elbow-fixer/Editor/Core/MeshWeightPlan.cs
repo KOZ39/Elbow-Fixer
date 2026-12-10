@@ -104,10 +104,7 @@ namespace KOZ39.ElbowFixer
                 // A PhysBone chain under the LowerArm stays on it or moves onto the LowerArm node,
                 // which turns nearly like it.
                 plan._physBoneTwists[side] = plan._lowerChains[side]
-                    .ToDictionary(
-                        i => i,
-                        _ => TwistRig.LowerArmNode(arm) / (TwistRig.SupportCount - 1)
-                    );
+                    .ToDictionary(i => i, _ => TwistRig.LowerArmNode(arm) / TwistRig.LastNode);
 
                 for (var i = 0; i < bones.Length; i++)
                 {
@@ -580,14 +577,14 @@ namespace KOZ39.ElbowFixer
                     continue;
                 }
 
-                var span = members.Select(v => rawPositions[v]).ToArray();
+                var memberPositions = members.Select(v => rawPositions[v]).ToArray();
 
-                if (span.Max() - span.Min() > MaxPieceSpan)
+                if (memberPositions.Max() - memberPositions.Min() > MaxPieceSpan)
                 {
                     continue;
                 }
 
-                var mean = span.Average();
+                var mean = memberPositions.Average();
 
                 foreach (var v in members)
                 {
@@ -699,7 +696,7 @@ namespace KOZ39.ElbowFixer
                 }
 
                 ChainNodes[root] = TwistRig.NodeAt(arm, arm.HungPosition(root));
-                _physBoneTwists[side][bone] = ChainNodes[root] / (TwistRig.SupportCount - 1);
+                _physBoneTwists[side][bone] = ChainNodes[root] / TwistRig.LastNode;
             }
         }
 
@@ -772,7 +769,6 @@ namespace KOZ39.ElbowFixer
                         .Select(piece => (Piece: piece, Root: bow.Key));
                 })
                 .ToArray();
-            var last = TwistRig.SupportCount - 1;
 
             foreach (var root in ribbons.Select(ribbon => ribbon.Root).Distinct())
             {
@@ -786,9 +782,11 @@ namespace KOZ39.ElbowFixer
                 ChainNodes[root] =
                     knotVertices.Length > 0
                         ? Mathf.Clamp(
-                            Mathf.Round(knotVertices.Average(v => rawPositions[v]) * last * 2) / 2,
+                            Mathf.Round(
+                                knotVertices.Average(v => rawPositions[v]) * TwistRig.LastNode * 2
+                            ) / 2,
                             1,
-                            last
+                            TwistRig.LastNode
                         )
                         : TwistRig.NodeAt(arm, arm.HungPosition(root));
             }
@@ -797,12 +795,12 @@ namespace KOZ39.ElbowFixer
                 var bone in _lowerChains[side].Where(bone => ChainNodes.ContainsKey(Root(bone)))
             )
             {
-                _physBoneTwists[side][bone] = ChainNodes[Root(bone)] / last;
+                _physBoneTwists[side][bone] = ChainNodes[Root(bone)] / TwistRig.LastNode;
             }
 
             return ribbons
                 .Concat(knots)
-                .Select(ribbon => (ribbon.Piece, ChainNodes[ribbon.Root] / last))
+                .Select(ribbon => (ribbon.Piece, ChainNodes[ribbon.Root] / TwistRig.LastNode))
                 .ToArray();
         }
 

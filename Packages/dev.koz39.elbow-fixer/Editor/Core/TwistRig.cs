@@ -11,6 +11,7 @@ namespace KOZ39.ElbowFixer
         internal const string NamePrefix = "ElbowFixer.";
 
         internal const int SupportCount = 9;
+        internal const int LastNode = SupportCount - 1;
         internal const int ReferenceCount = 3;
         private const float MiddleWristShare = 0.375f;
 
@@ -42,7 +43,7 @@ namespace KOZ39.ElbowFixer
                 arm.Hand.rotation
             );
             var wrist = CreateChild(
-                $"{NamePrefix}Twist{SupportCount - 1}.{arm.Suffix}",
+                $"{NamePrefix}Twist{LastNode}.{arm.Suffix}",
                 arm.Lower,
                 arm.Lower.position,
                 arm.Lower.rotation
@@ -67,26 +68,25 @@ namespace KOZ39.ElbowFixer
             var forearm = arm.Hand.position - arm.Lower.position;
             var t = Vector3.Dot(position - arm.Lower.position, forearm) / forearm.sqrMagnitude;
 
-            return Mathf.Clamp(Mathf.RoundToInt(t * (SupportCount - 1)), 1, SupportCount - 1);
+            return Mathf.Clamp(Mathf.RoundToInt(t * LastNode), 1, LastNode);
         }
 
         internal static float LowerArmNode(Arm arm)
         {
-            var last = SupportCount - 1;
             var share = arm.LowerArmTwist;
 
             float Turn(float node) =>
-                share * node / last
+                share * node / LastNode
                 + (1 - share)
                     * (
-                        node <= last / 2
-                            ? MiddleWristShare * node / (last / 2)
+                        node <= LastNode / 2
+                            ? MiddleWristShare * node / (LastNode / 2)
                             : MiddleWristShare
-                                + (1 - MiddleWristShare) * (node - last / 2) / (last / 2)
+                                + (1 - MiddleWristShare) * (node - LastNode / 2) / (LastNode / 2)
                     );
 
             return Enumerable
-                .Range(2, 2 * last - 3)
+                .Range(2, 2 * LastNode - 3)
                 .Select(half => half / 2f)
                 .OrderBy(node => Mathf.Abs(Turn(node) - share))
                 .First();
@@ -116,11 +116,10 @@ namespace KOZ39.ElbowFixer
             Transform wrist
         )
         {
-            var last = SupportCount - 1;
-            var middle = last / 2;
+            var middle = LastNode / 2;
             var twists = new Transform[SupportCount];
             twists[0] = stable;
-            twists[last] = wrist;
+            twists[LastNode] = wrist;
 
             // HandUp never turns against the Hand, so in local space it takes MiddleWristShare of
             // the wrist's turn against the LowerArm.
@@ -145,7 +144,7 @@ namespace KOZ39.ElbowFixer
             // the twist unevenly and thins the forearm between bones.
             for (var step = middle / 2; step > 0; step /= 2)
             {
-                for (var i = step; i < last; i += step * 2)
+                for (var i = step; i < LastNode; i += step * 2)
                 {
                     twists[i] = CreateTwist(
                         arm,
