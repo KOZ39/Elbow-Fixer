@@ -372,7 +372,7 @@ namespace KOZ39.ElbowFixer
             // bone at its position.
             return count >= MinForearmVertices
                 && max >= MinForearmReach
-                && (blended || max - min <= MeshWeightPlan.MaxAccessorySpan);
+                && (blended || max - min <= TwistPositions.MaxAccessorySpan);
         }
     }
 }

@@ -156,18 +156,18 @@ namespace KOZ39.ElbowFixer
         {
             var (meshes, skipped) = TargetMeshes.Select(avatarRoot, fixer);
             var problems = skipped.Concat(
-                meshes.Select(mesh => (Mesh: mesh, Problem: MeshWeightPlan.FindMeshProblem(mesh)))
+                meshes.Select(mesh => (Mesh: mesh, Problem: MeshValidation.FindProblem(mesh)))
             );
 
             foreach (var (mesh, problem) in problems)
             {
-                if (problem == null || problem == MeshWeightPlan.MeshNotReadable)
+                if (problem == null || problem == MeshValidation.MeshNotReadable)
                 {
                     continue;
                 }
 
                 var key =
-                    problem == MeshWeightPlan.MissingMesh ? "messages.NoMesh" : "errors." + problem;
+                    problem == MeshValidation.MissingMesh ? "messages.NoMesh" : "errors." + problem;
                 EditorGUILayout.HelpBox(Text(key, mesh.name), MessageType.Warning);
             }
 

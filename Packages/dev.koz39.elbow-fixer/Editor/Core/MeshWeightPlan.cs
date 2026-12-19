@@ -15,21 +15,13 @@ namespace KOZ39.ElbowFixer
         private const float MaxRestDrift = 0.0001f;
 
         private const float MaxRingSpacing = 0.08f;
-        private const float MaxPieceSpan = 0.2f;
-        private const float MaxRibbonGap = 0.005f;
-        internal const float MaxAccessorySpan = 0.5f;
         private const int MaxSubdivisionLevels = 3;
         private const float MaxHiddenRadius = 0.5f;
-
-        internal const string MissingMesh = nameof(MissingMesh);
-        internal const string MeshNotReadable = nameof(MeshNotReadable);
 
         internal readonly SkinnedMeshRenderer Renderer;
         internal readonly Dictionary<Transform, float> ChainNodes = new();
         private readonly int[] _lowerIndices;
         private readonly ForearmAxis[] _axes;
-        private readonly HashSet<int>[] _lowerChains;
-        private readonly Dictionary<int, float>[] _physBoneTwists;
         private readonly List<int> _skinnedSides = new();
         private readonly List<(int Side, int BoneIndex)> _hiddenSections = new();
         private readonly Dictionary<int, int> _hiddenCopies = new();
@@ -62,8 +54,6 @@ namespace KOZ39.ElbowFixer
             _weights = weights;
             _lowerIndices = Enumerable.Repeat(-1, armCount).ToArray();
             _axes = new ForearmAxis[armCount];
-            _lowerChains = new HashSet<int>[armCount];
-            _physBoneTwists = new Dictionary<int, float>[armCount];
             IsSkin = isSkin;
         }
 
@@ -77,7 +67,7 @@ namespace KOZ39.ElbowFixer
             Func<string, bool> isShapeAnimated
         )
         {
-            var problem = FindMeshProblem(renderer);
+            var problem = MeshValidation.FindProblem(renderer);
             Require(problem == null, problem, renderer);
 
             var mesh = renderer.sharedMesh;
@@ -85,7 +75,7 @@ namespace KOZ39.ElbowFixer
             var bindposes = mesh.bindposes;
             var vertices = mesh.vertices;
             var weights = mesh.boneWeights;
-            Validate(renderer, mesh, bones, bindposes, vertices, weights);
+            MeshValidation.Validate(renderer, mesh, bones, bindposes, vertices, weights);
 
             var plan = new MeshWeightPlan(renderer, vertices, weights, arms.Length, isSkin);
             (bones, bindposes) = plan.RebindExistingTwist(bones, bindposes, arms, isAnimated);
@@ -96,32 +86,6 @@ namespace KOZ39.ElbowFixer
             {
                 var arm = arms[side];
                 plan.ResolveLower(side, arm, bones, bindposes);
-                plan._lowerChains[side] = Enumerable
-                    .Range(0, bones.Length)
-                    .Where(i => bones[i] != null && arm.IsLowerPhysBone(bones[i]))
-                    .ToHashSet();
-
-                // A PhysBone chain under the LowerArm stays on it or moves onto the LowerArm node,
-                // which turns nearly like it.
-                plan._physBoneTwists[side] = plan._lowerChains[side]
-                    .ToDictionary(i => i, _ => TwistRig.LowerArmNode(arm) / TwistRig.LastNode);
-
-                for (var i = 0; i < bones.Length; i++)
-                {
-                    if (bones[i] == null)
-                    {
-                        continue;
-                    }
-
-                    if (arm.IsUpperPhysBone(bones[i]))
-                    {
-                        plan._physBoneTwists[side][i] = 0;
-                    }
-                    else if (arm.IsHandPhysBone(bones[i]))
-                    {
-                        plan._physBoneTwists[side][i] = 1;
-                    }
-                }
 
                 for (var boneIndex = 0; boneIndex < bones.Length; boneIndex++)
                 {
@@ -167,7 +131,10 @@ namespace KOZ39.ElbowFixer
             }
 
             var mirrorNodes = new Dictionary<int, int[]>();
-            var pieces = plan._subdivision == null ? plan.Pieces() : Array.Empty<int[]>();
+            var pieces =
+                plan._subdivision == null
+                    ? TwistPositions.FindPieces(plan._vertices, mesh.triangles)
+                    : Array.Empty<int[]>();
 
             foreach (var (_, boneIndex) in plan._hiddenSections)
             {
@@ -300,7 +267,7 @@ namespace KOZ39.ElbowFixer
             bool includeHand
         )
         {
-            if (FindMeshProblem(renderer) != null)
+            if (MeshValidation.FindProblem(renderer) != null)
             {
                 return 0;
             }
@@ -320,25 +287,6 @@ namespace KOZ39.ElbowFixer
                     .Where(slot => slot.Bone < isHand.Length && isHand[slot.Bone])
                     .Sum(slot => slot.Weight) >= ForearmWeights.RigidWeight
             );
-        }
-
-        internal static string FindMeshProblem(SkinnedMeshRenderer renderer)
-        {
-            var mesh = renderer.sharedMesh;
-
-            if (mesh == null)
-            {
-                return MissingMesh;
-            }
-
-            if (!mesh.isReadable)
-            {
-                return MeshNotReadable;
-            }
-
-            return renderer.quality == SkinQuality.Auto || renderer.quality == SkinQuality.Bone4
-                ? null
-                : "SkinQuality";
         }
 
         internal static Matrix4x4 BindposeFrom(
@@ -515,32 +463,23 @@ namespace KOZ39.ElbowFixer
         )
         {
             var sources = Sources(side);
-            var rawPositions = _vertices.Select(_axes[side].Position).ToArray();
-            var forearm = rawPositions
-                .Where((_, v) => ForearmWeights.UsesAny(_weights[v], sources))
-                .ToArray();
-            var isSleeve = forearm.Max() - forearm.Min() > MaxAccessorySpan;
-            var ribbons = Array.Empty<(int[] Piece, float Twist)>();
-
-            if (isSleeve)
-            {
-                ribbons = FindRibbons(side, arm, pieces, rawPositions, movableRoots);
-            }
-            else
-            {
-                HangAccessoryChains(side, arm, movableRoots);
-            }
-
+            var twistPositions = new TwistPositions(
+                arm,
+                _axes[side],
+                _bones,
+                _vertices,
+                _weights,
+                sources,
+                pieces,
+                movableRoots
+            );
             var sourceWeights = _weights
                 .Select(weight => ForearmWeights.SourceWeight(weight, sources))
                 .ToArray();
-            var positions = new float[_vertices.Length];
 
             for (var v = 0; v < _vertices.Length; v++)
             {
-                var sourceWeight = sourceWeights[v];
-
-                if (sourceWeight <= 0)
+                if (sourceWeights[v] <= 0)
                 {
                     continue;
                 }
@@ -548,61 +487,13 @@ namespace KOZ39.ElbowFixer
                 // A hidden copy moves with the bone it copies until hidden, so giving it that
                 // bone's weight keeps this vertex in step with the unhidden copy beside it.
                 _weights[v] = MergeIntoHiddenCopies(_weights[v]);
-
-                var chains = ForearmWeights
-                    .Slots(_weights[v])
-                    .Where(slot => slot.Weight > 0 && _physBoneTwists[side].ContainsKey(slot.Bone))
-                    .ToArray();
-
-                // A vertex mixed with a PhysBone chain takes the twist of the bone the chain hangs
-                // on in that chain's share, or the two pull it toward the forearm axis.
-                positions[v] =
-                    (
-                        rawPositions[v] * sourceWeight
-                        + chains.Sum(slot => slot.Weight * _physBoneTwists[side][slot.Bone])
-                    ) / (sourceWeight + chains.Sum(slot => slot.Weight));
             }
 
-            var rigid = new bool[_vertices.Length];
+            var (positions, rigid, between) = twistPositions.Compute(_weights, sourceWeights);
 
-            // Spread over several nodes, a piece of a wrist accessory, such as a ribbon, bends out
-            // of shape and apart from the pieces beside it.
-            // A piece of a sleeve stays spread, or it lifts off the sleeve under it.
-            foreach (var piece in isSleeve ? Array.Empty<int[]>() : pieces)
+            foreach (var pair in twistPositions.ChainNodes)
             {
-                var members = piece.Where(v => sourceWeights[v] > 0).ToArray();
-
-                if (members.Length == 0)
-                {
-                    continue;
-                }
-
-                var memberPositions = members.Select(v => rawPositions[v]).ToArray();
-
-                if (memberPositions.Max() - memberPositions.Min() > MaxPieceSpan)
-                {
-                    continue;
-                }
-
-                var mean = memberPositions.Average();
-
-                foreach (var v in members)
-                {
-                    positions[v] = mean;
-                    rigid[v] = true;
-                }
-            }
-
-            var between = new bool[_vertices.Length];
-
-            foreach (var (piece, twist) in ribbons)
-            {
-                foreach (var v in piece.Where(v => sourceWeights[v] > 0))
-                {
-                    positions[v] = twist;
-                    rigid[v] = true;
-                    between[v] = true;
-                }
+                ChainNodes[pair.Key] = pair.Value;
             }
 
             for (var v = 0; v < _vertices.Length; v++)
@@ -678,175 +569,6 @@ namespace KOZ39.ElbowFixer
             }
 
             return ForearmWeights.Rebind(weight, targets);
-        }
-
-        // A wrist accessory's chain hangs on the twist bone at its root, beside its band, so a cuff
-        // ruffle turns with the band instead of with the sleeve chains' node.
-        private void HangAccessoryChains(int side, Arm arm, HashSet<Transform> movableRoots)
-        {
-            var used = ForearmWeights.UsedIndices(_weights);
-
-            foreach (var bone in _lowerChains[side].Where(used.Contains))
-            {
-                var root = arm.HungAncestor(_bones[bone]);
-
-                if (!movableRoots.Contains(root))
-                {
-                    continue;
-                }
-
-                ChainNodes[root] = TwistRig.NodeAt(arm, arm.HungPosition(root));
-                _physBoneTwists[side][bone] = ChainNodes[root] / TwistRig.LastNode;
-            }
-        }
-
-        // A ribbon hanging on a PhysBone chain apart from the sleeve fabric turns as one with the
-        // twist bone its chain moves to, or it bends away from its knot.
-        private (int[] Piece, float Twist)[] FindRibbons(
-            int side,
-            Arm arm,
-            int[][] pieces,
-            float[] rawPositions,
-            HashSet<Transform> movableRoots
-        )
-        {
-            IEnumerable<int> Chains(int v) =>
-                ForearmWeights
-                    .Slots(_weights[v])
-                    .Where(slot => slot.Weight > 0 && _lowerChains[side].Contains(slot.Bone))
-                    .Select(slot => slot.Bone);
-
-            Transform Root(int bone) => arm.HungAncestor(_bones[bone]);
-
-            Transform[] Roots(IEnumerable<int> vertices) =>
-                vertices.SelectMany(Chains).Select(Root).Distinct().ToArray();
-
-            var hanging = pieces.Where(piece => piece.All(v => Chains(v).Any())).ToArray();
-            var singleRootPieces = hanging
-                .Select(piece => (Piece: piece, Roots: Roots(piece)))
-                .Where(candidate => candidate.Roots.Length == 1)
-                .ToArray();
-            var fabricRoots = Roots(
-                    Enumerable
-                        .Range(0, _vertices.Length)
-                        .Where(v => ForearmWeights.UsesAny(_weights[v], _lowerChains[side]))
-                        .Except(singleRootPieces.SelectMany(candidate => candidate.Piece))
-                )
-                .ToHashSet();
-            var ribbons = singleRootPieces
-                .Where(candidate =>
-                    !fabricRoots.Contains(candidate.Roots[0])
-                    && movableRoots.Contains(candidate.Roots[0])
-                )
-                .Select(candidate => (candidate.Piece, Root: candidate.Roots[0]))
-                .ToArray();
-            var gap = MaxRibbonGap * _axes[side].Length;
-
-            // A knot between ribbon loops touches them without sharing a vertex and lies within the
-            // bow, unlike a cuff band or button beside it.
-            var knots = ribbons
-                .GroupBy(ribbon => ribbon.Root)
-                .SelectMany(bow =>
-                {
-                    var bounds = GeometryUtility.CalculateBounds(
-                        bow.SelectMany(ribbon => ribbon.Piece).Select(v => _vertices[v]).ToArray(),
-                        Matrix4x4.identity
-                    );
-                    bounds.Expand(2 * gap);
-
-                    return pieces
-                        .Except(hanging)
-                        .Where(piece =>
-                            piece.All(v => bounds.Contains(_vertices[v]))
-                            && bow.Any(ribbon =>
-                                ribbon.Piece.Any(ribbonVertex =>
-                                    piece.Any(v =>
-                                        (_vertices[ribbonVertex] - _vertices[v]).magnitude <= gap
-                                    )
-                                )
-                            )
-                        )
-                        .Select(piece => (Piece: piece, Root: bow.Key));
-                })
-                .ToArray();
-
-            foreach (var root in ribbons.Select(ribbon => ribbon.Root).Distinct())
-            {
-                var knotVertices = knots
-                    .Where(knot => knot.Root == root)
-                    .SelectMany(knot => knot.Piece)
-                    .ToArray();
-
-                // A bow a whole node off the sleeve under its knot turns ahead of or behind the
-                // sleeve and sinks into it on one side.
-                ChainNodes[root] =
-                    knotVertices.Length > 0
-                        ? Mathf.Clamp(
-                            Mathf.Round(
-                                knotVertices.Average(v => rawPositions[v]) * TwistRig.LastNode * 2
-                            ) / 2,
-                            1,
-                            TwistRig.LastNode
-                        )
-                        : TwistRig.NodeAt(arm, arm.HungPosition(root));
-            }
-
-            foreach (
-                var bone in _lowerChains[side].Where(bone => ChainNodes.ContainsKey(Root(bone)))
-            )
-            {
-                _physBoneTwists[side][bone] = ChainNodes[Root(bone)] / TwistRig.LastNode;
-            }
-
-            return ribbons
-                .Concat(knots)
-                .Select(ribbon => (ribbon.Piece, ChainNodes[ribbon.Root] / TwistRig.LastNode))
-                .ToArray();
-        }
-
-        private int[][] Pieces()
-        {
-            var parent = Enumerable.Range(0, _vertices.Length).ToArray();
-
-            int Find(int v)
-            {
-                while (parent[v] != v)
-                {
-                    parent[v] = parent[parent[v]];
-                    v = parent[v];
-                }
-
-                return v;
-            }
-
-            // Vertices split along UV or normal seams share a position.
-            var byPosition = new Dictionary<Vector3, int>();
-
-            for (var v = 0; v < _vertices.Length; v++)
-            {
-                if (byPosition.TryGetValue(_vertices[v], out var other))
-                {
-                    parent[Find(v)] = Find(other);
-                }
-                else
-                {
-                    byPosition[_vertices[v]] = v;
-                }
-            }
-
-            var triangles = Renderer.sharedMesh.triangles;
-
-            for (var i = 0; i < triangles.Length; i += 3)
-            {
-                parent[Find(triangles[i])] = Find(triangles[i + 1]);
-                parent[Find(triangles[i + 1])] = Find(triangles[i + 2]);
-            }
-
-            return Enumerable
-                .Range(0, _vertices.Length)
-                .GroupBy(Find)
-                .Select(piece => piece.ToArray())
-                .ToArray();
         }
 
         private bool IsHiddenSectionOf(int side, Arm arm, Transform candidate) =>
@@ -969,72 +691,6 @@ namespace KOZ39.ElbowFixer
             }
 
             return (boneList.ToArray(), bindposeList.ToArray());
-        }
-
-        private static void Validate(
-            SkinnedMeshRenderer renderer,
-            Mesh mesh,
-            Transform[] bones,
-            Matrix4x4[] bindposes,
-            Vector3[] vertices,
-            BoneWeight[] weights
-        )
-        {
-            // Mesh.boneWeights holds four influences per vertex and would silently drop the rest.
-            using (var bonesPerVertex = mesh.GetBonesPerVertex())
-            {
-                Require(
-                    bonesPerVertex.All(count => count <= ForearmWeights.MaxInfluences),
-                    "TooManyInfluences",
-                    renderer
-                );
-            }
-
-            Require(bindposes.Length == bones.Length, "BindposeMismatch", renderer);
-            Require(bindposes.All(IsValidBindpose), "InvalidBindpose", renderer);
-            Require(
-                vertices.All(vertex =>
-                    float.IsFinite(vertex.x) && float.IsFinite(vertex.y) && float.IsFinite(vertex.z)
-                ),
-                "NonFiniteVertices",
-                renderer
-            );
-            Require(
-                weights.Length == vertices.Length
-                    && weights.All(weight => IsValidWeight(weight, bones)),
-                "InvalidWeights",
-                renderer
-            );
-        }
-
-        private static bool IsValidBindpose(Matrix4x4 matrix)
-        {
-            if (!IsFinite(matrix))
-            {
-                return false;
-            }
-
-            var determinant = matrix.determinant;
-
-            return float.IsFinite(determinant) && determinant != 0 && IsFinite(matrix.inverse);
-        }
-
-        private static bool IsFinite(Matrix4x4 matrix) =>
-            Enumerable.Range(0, 16).All(i => float.IsFinite(matrix[i]));
-
-        private static bool IsValidWeight(BoneWeight weight, Transform[] bones)
-        {
-            var slots = ForearmWeights.Slots(weight);
-            var sum = slots.Sum(slot => slot.Weight);
-
-            return slots.All(slot =>
-                    float.IsFinite(slot.Weight)
-                    && slot.Weight >= 0
-                    && (
-                        slot.Weight == 0
-                        || (slot.Bone >= 0 && slot.Bone < bones.Length && bones[slot.Bone] != null)
-                    )
-                ) && (sum == 0 || Mathf.Abs(sum - 1) < 0.0001f);
         }
 
         private static IEnumerable<Matrix4x4> SkinMatrices(
