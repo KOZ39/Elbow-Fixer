@@ -1,5 +1,12 @@
 # 변경 내역
 
+## Unreleased
+
+### Fixed
+
+- MA Shape Changer나 MA Mesh Cutter 토글로 일부를 숨기는 메시
+    - 숨기는 구간이 겹치는 메시를 숨기지 않은 상태로 비틀 시 어긋나거나 보정에서 제외되는 문제
+
 ## v1.2.0 (2026-12-11)
 
 ### Added

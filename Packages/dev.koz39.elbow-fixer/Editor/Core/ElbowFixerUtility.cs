@@ -34,11 +34,10 @@ namespace KOZ39.ElbowFixer
 
         // The hidden bone keeps the bindpose from before the merge, so only where it sits tells
         // which bone it copies.
-        internal static Transform CopiedBone(Transform hiddenBone) =>
-            hiddenBone
-                .GetComponentsInParent<Transform>(true)
+        internal static Transform CopiedBone(Transform bone) =>
+            bone.GetComponentsInParent<Transform>(true)
                 .First(t =>
-                    t != hiddenBone
+                    !IsHiddenBone(t)
                     && !t.name.StartsWith(HiddenBufferPrefix, StringComparison.Ordinal)
                 );
 
