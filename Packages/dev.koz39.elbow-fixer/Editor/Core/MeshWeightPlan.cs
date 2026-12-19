@@ -25,6 +25,7 @@ namespace KOZ39.ElbowFixer
         private readonly List<int> _skinnedSides = new();
         private readonly List<(int Side, int BoneIndex)> _hiddenSections = new();
         private readonly Dictionary<int, int> _hiddenCopies = new();
+        private readonly Dictionary<Transform, Transform> _hiddenUpperCopies = new();
         private readonly Dictionary<int, Matrix4x4> _restCorrections = new();
         private readonly Vector3[] _normals;
         private readonly Vector4[] _tangents;
@@ -98,9 +99,16 @@ namespace KOZ39.ElbowFixer
 
             for (var boneIndex = 0; boneIndex < bones.Length; boneIndex++)
             {
+                var bone = bones[boneIndex];
                 var copied =
-                    bones[boneIndex] != null && ElbowFixerUtility.IsHiddenBone(bones[boneIndex])
-                        ? Array.IndexOf(bones, ElbowFixerUtility.CopiedBone(bones[boneIndex]))
+                    bone != null && ElbowFixerUtility.IsHiddenBone(bone)
+                        ? Array.IndexOf(
+                            bones,
+                            plan._hiddenUpperCopies.GetValueOrDefault(
+                                bone,
+                                ElbowFixerUtility.CopiedBone(bone)
+                            )
+                        )
                         : -1;
 
                 if (
@@ -225,6 +233,15 @@ namespace KOZ39.ElbowFixer
                 }
 
                 throw;
+            }
+
+            foreach (var (hiddenBone, upper) in _hiddenUpperCopies)
+            {
+                var copied = ElbowFixerUtility.CopiedBone(hiddenBone);
+                hiddenBone
+                    .GetComponentsInParent<Transform>(true)
+                    .First(t => t.parent == copied)
+                    .SetParent(upper, true);
             }
 
             var mesh = UnityEngine.Object.Instantiate(source);
@@ -576,19 +593,18 @@ namespace KOZ39.ElbowFixer
             Arm arm,
             Transform candidate,
             Func<Transform, bool> isAnimated
-        ) =>
-            _lowerIndices[side] >= 0
-            && candidate != null
-            && ElbowFixerUtility.IsHiddenBone(candidate)
-            && CopiesLowerArm(arm, candidate, isAnimated);
-
-        private static bool CopiesLowerArm(
-            Arm arm,
-            Transform hiddenBone,
-            Func<Transform, bool> isAnimated
         )
         {
-            var copied = ElbowFixerUtility.CopiedBone(hiddenBone);
+            if (
+                _lowerIndices[side] < 0
+                || candidate == null
+                || !ElbowFixerUtility.IsHiddenBone(candidate)
+            )
+            {
+                return false;
+            }
+
+            var copied = ElbowFixerUtility.CopiedBone(candidate);
 
             return copied == arm.Lower || FindRebind(arm, copied, isAnimated).ArmBone == arm.Lower;
         }
@@ -625,27 +641,29 @@ namespace KOZ39.ElbowFixer
             {
                 foreach (var arm in arms)
                 {
-                    var (armBone, blocker) = FindRebind(arm, bone, isAnimated);
-                    var isHiddenCopy =
-                        ElbowFixerUtility.IsHiddenBone(bone)
-                        && CopiesLowerArm(arm, bone, isAnimated);
-                    Require(
-                        blocker == null || isHiddenCopy,
-                        "MeshExistingTwist",
-                        Renderer,
-                        blocker
+                    var (armBone, blocker) = FindRebind(
+                        arm,
+                        ElbowFixerUtility.CopiedBone(bone),
+                        isAnimated
                     );
+                    Require(blocker == null, "MeshExistingTwist", Renderer, blocker);
 
-                    // Mirrors need the LowerArm even when only the copy uses the bone it copies.
-                    if (isHiddenCopy)
-                    {
-                        armBone = arm.Lower;
-                    }
-                    else if (armBone == null)
+                    if (armBone == null)
                     {
                         continue;
                     }
 
+                    var isHiddenCopy = ElbowFixerUtility.IsHiddenBone(bone);
+
+                    // Rebinding would cost the vertices their toggle, so the hidden bone itself
+                    // moves to the UpperArm once the mesh is applied.
+                    if (isHiddenCopy && armBone == arm.Upper)
+                    {
+                        _hiddenUpperCopies[bone] = arm.Upper;
+                        continue;
+                    }
+
+                    // Mirrors need the LowerArm even when only the copy uses the bone it copies.
                     var armIndex = boneList.IndexOf(armBone);
 
                     if (armIndex < 0)
