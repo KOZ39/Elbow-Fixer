@@ -89,7 +89,7 @@ namespace KOZ39.ElbowFixer
 
                 for (var boneIndex = 0; boneIndex < bones.Length; boneIndex++)
                 {
-                    if (plan.IsHiddenSectionOf(side, arm, bones[boneIndex]))
+                    if (plan.IsHiddenSectionOf(side, arm, bones[boneIndex], isAnimated))
                     {
                         plan._hiddenSections.Add((side, boneIndex));
                     }
@@ -571,17 +571,42 @@ namespace KOZ39.ElbowFixer
             return ForearmWeights.Rebind(weight, targets);
         }
 
-        private bool IsHiddenSectionOf(int side, Arm arm, Transform candidate) =>
+        private bool IsHiddenSectionOf(
+            int side,
+            Arm arm,
+            Transform candidate,
+            Func<Transform, bool> isAnimated
+        ) =>
             _lowerIndices[side] >= 0
             && candidate != null
             && ElbowFixerUtility.IsHiddenBone(candidate)
-            && CopiesLowerArm(arm, candidate);
+            && CopiesLowerArm(arm, candidate, isAnimated);
 
-        private static bool CopiesLowerArm(Arm arm, Transform hiddenBone)
+        private static bool CopiesLowerArm(
+            Arm arm,
+            Transform hiddenBone,
+            Func<Transform, bool> isAnimated
+        )
         {
             var copied = ElbowFixerUtility.CopiedBone(hiddenBone);
 
-            return copied == arm.Lower || arm.FindRebind(copied).ArmBone == arm.Lower;
+            return copied == arm.Lower || FindRebind(arm, copied, isAnimated).ArmBone == arm.Lower;
+        }
+
+        // A plain bone on the LowerArm, such as a support bone missing its constraint, turns all
+        // its vertices by one amount instead of spreading the twist.
+        // An animated one, such as a bone scaled to hide a part, keeps its animation.
+        private static (Transform ArmBone, Transform Blocker) FindRebind(
+            Arm arm,
+            Transform bone,
+            Func<Transform, bool> isAnimated
+        )
+        {
+            var rebind = arm.FindRebind(bone);
+
+            return rebind == default && arm.IsPlainLowerChild(bone) && !isAnimated(bone)
+                ? (arm.Lower, null)
+                : rebind;
         }
 
         // The bones keep their constraints for other meshes.
@@ -600,11 +625,10 @@ namespace KOZ39.ElbowFixer
             {
                 foreach (var arm in arms)
                 {
-                    var (armBone, blocker) = arm.FindRebind(bone);
+                    var (armBone, blocker) = FindRebind(arm, bone, isAnimated);
                     var isHiddenCopy =
-                        blocker != null
-                        && ElbowFixerUtility.IsHiddenBone(bone)
-                        && CopiesLowerArm(arm, bone);
+                        ElbowFixerUtility.IsHiddenBone(bone)
+                        && CopiesLowerArm(arm, bone, isAnimated);
                     Require(
                         blocker == null || isHiddenCopy,
                         "MeshExistingTwist",
@@ -613,13 +637,7 @@ namespace KOZ39.ElbowFixer
                     );
 
                     // Mirrors need the LowerArm even when only the copy uses the bone it copies.
-                    // A plain bone on the LowerArm, such as a support bone missing its constraint,
-                    // turns all its vertices by one amount instead of spreading the twist.
-                    // An animated one, such as a bone scaled to hide a part, keeps its animation.
-                    if (
-                        isHiddenCopy
-                        || (armBone == null && arm.IsPlainLowerChild(bone) && !isAnimated(bone))
-                    )
+                    if (isHiddenCopy)
                     {
                         armBone = arm.Lower;
                     }
