@@ -28,9 +28,8 @@ namespace KOZ39.ElbowFixer
             InPhase(BuildPhase.Transforming)
                 .AfterPlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("com.anatawa12.avatar-optimizer")
-                .WithRequiredExtension(
-                    typeof(AnimatorServicesContext),
-                    sequence => sequence.Run($"{ElbowFixerPackageInfo.DisplayName} (Build)", Build)
+                .WithRequiredExtension(typeof(AnimatorServicesContext), sequence =>
+                    sequence.Run($"{ElbowFixerPackageInfo.DisplayName} (Build)", Build)
                 );
         }
 

@@ -11,18 +11,16 @@ namespace KOZ39.ElbowFixer
         private const string Folder =
             "Packages/" + ElbowFixerPackageInfo.Name + "/Editor/Localization";
 
-        internal static readonly Localizer Localizer = new(
-            "en-US",
-            () =>
-                AssetDatabase
-                    .FindAssets("t:LocalizationAsset", new[] { Folder })
-                    .Select(guid =>
-                        AssetDatabase.LoadAssetAtPath<LocalizationAsset>(
-                            AssetDatabase.GUIDToAssetPath(guid)
-                        )
+        internal static readonly Localizer Localizer = new("en-US", () =>
+            AssetDatabase
+                .FindAssets("t:LocalizationAsset", new[] { Folder })
+                .Select(guid =>
+                    AssetDatabase.LoadAssetAtPath<LocalizationAsset>(
+                        AssetDatabase.GUIDToAssetPath(guid)
                     )
-                    .Where(asset => asset != null)
-                    .ToList()
+                )
+                .Where(asset => asset != null)
+                .ToList()
         );
 
         internal static string Text(string key, params object[] arguments)

@@ -733,10 +733,8 @@ namespace KOZ39.ElbowFixer
             IEnumerable<Transform> bones,
             IEnumerable<Matrix4x4> bindposes
         ) =>
-            bones.Zip(
-                bindposes,
-                (bone, bindpose) =>
-                    bone != null ? bone.localToWorldMatrix * bindpose : Matrix4x4.identity
+            bones.Zip(bindposes, (bone, bindpose) =>
+                bone != null ? bone.localToWorldMatrix * bindpose : Matrix4x4.identity
             );
 
         private float RestDrift(
